@@ -1,11 +1,12 @@
 from unittest import TestCase
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 from lxml import etree
 
 from scielo_classic_website.models.document import Document
 from scielo_classic_website.spsxml.sps_xml_pipes import (
     SetupArticlePipe,
+    XMLCheckArticleLanguagePipe,
     XMLClosePipe,
     get_xml_rsps,
     XMLFontFaceSymbolPipe,
@@ -359,3 +360,34 @@ class TestXMLSubArticlePipe(TestCase):
         kwd_group = sub.find(".//kwd-group")
         self.assertIsNotNone(kwd_group)
         self.assertEqual("en", kwd_group.get("{http://www.w3.org/XML/1998/namespace}lang"))
+
+
+class TestXMLCheckArticleLanguagePipe(TestCase):
+    """
+    Psicologia USP, v. 18, n. 2, 2007 (psi, S1678-51772007000200001): editorial
+    em português (v040), sem título e sem resumo na base, convertido como "es"
+    """
+
+    XML_LANG = "{http://www.w3.org/XML/1998/namespace}lang"
+
+    def _get_lang(self, article_titles, detected, xml_lang=' xml:lang="pt"'):
+        raw = MagicMock(article_titles=article_titles, abstracts=[])
+        xml = get_tree(
+            f"<article{xml_lang}><front><article-meta/></front></article>"
+        )
+        with patch(
+            "scielo_classic_website.spsxml.sps_xml_pipes.get_node_text_language_code",
+            return_value=detected,
+        ):
+            XMLCheckArticleLanguagePipe().transform((raw, xml))
+        return xml.get(self.XML_LANG)
+
+    def test_registered_language_is_kept_without_title_and_abstract(self):
+        self.assertEqual("pt", self._get_lang([], detected="es"))
+
+    def test_language_is_detected_if_it_is_not_registered(self):
+        self.assertEqual("es", self._get_lang([], detected="es", xml_lang=""))
+
+    def test_language_is_still_detected_with_title_and_no_abstract(self):
+        titles = [{"text": "The title", "language": "en"}]
+        self.assertEqual("en", self._get_lang(titles, detected="en"))

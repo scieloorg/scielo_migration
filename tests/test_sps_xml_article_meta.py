@@ -14,6 +14,8 @@ from scielo_classic_website.spsxml.sps_xml_article_meta import (  # XMLArticleMe
     XMLArticleMetaPagesInfoPipe,
     XMLArticleMetaPermissionPipe,
     XMLArticleMetaPublicationDatesPipe,
+    XMLArticleMetaTitleGroupPipe,
+    XMLArticleMetaTranslatedTitleGroupPipe,
     _create_date_element,
 )
 
@@ -107,6 +109,70 @@ class TestXMLArticleMetaAffiliationPipe(TestCase):
         )
         result = tostring(transformed[1])
         self.assertEqual(expected, result)
+
+
+class TestXMLArticleMetaTitleGroupPipe(TestCase):
+    """
+    Psicologia USP, v. 18, n. 2, 2007 (psi, S1678-51772007000200001): editorial
+    sem título (v012) na base. O título identifica o documento no Pid Provider.
+    """
+
+    def _get_title_group(self, h_record, sections=None):
+        record = {
+            "v706": [{"_": "f"}],
+            "v702": [{"_": "path/filename.htm"}],
+            "v040": [{"_": "pt"}],
+            "v049": [{"_": "PSICOUSP010"}],
+            "v071": [{"_": "ed"}],
+            "v880": [{"_": "S1678-51772007000200001"}],
+        }
+        record.update(h_record)
+        if sections is None:
+            sections = [
+                {"_": "", "l": "en", "c": "PSICOUSP010", "t": "Editorial note"},
+                {"_": "", "l": "pt", "c": "PSICOUSP010", "t": "Editorial"},
+            ]
+        data = {"article": [record], "issue": {"v049": sections}}
+        data.update(_get_journal())
+        document = Document(data)
+        xml = etree.fromstring("<article><front><article-meta/></front></article>")
+        XMLArticleMetaTitleGroupPipe().transform((document, xml))
+        XMLArticleMetaTranslatedTitleGroupPipe().transform((document, xml))
+        return tostring(xml.find(".//title-group"))
+
+    def test_registered_title_is_kept(self):
+        self.assertEqual(
+            "<title-group><article-title>Apresentação</article-title></title-group>",
+            self._get_title_group({"v012": [{"_": "Apresentação", "l": "pt"}]}),
+        )
+
+    def test_editorial_without_title_gets_section_title(self):
+        self.assertEqual(
+            "<title-group><article-title>Editorial</article-title></title-group>",
+            self._get_title_group({}),
+        )
+
+    def test_section_title_is_in_the_document_language(self):
+        self.assertEqual(
+            "<title-group><article-title>Editorial note</article-title></title-group>",
+            self._get_title_group({"v040": [{"_": "en"}]}),
+        )
+
+    def test_other_document_types_do_not_get_section_title(self):
+        with self.assertLogs(level="WARNING") as logs:
+            result = self._get_title_group({"v071": [{"_": "oa"}]})
+        self.assertEqual("<title-group/>", result)
+        self.assertIn("S1678-51772007000200001", logs.output[0])
+
+    def test_section_not_registered_in_the_document_language(self):
+        with self.assertLogs(level="WARNING") as logs:
+            result = self._get_title_group({"v040": [{"_": "fr"}]})
+        self.assertEqual("<title-group/>", result)
+        self.assertIn("S1678-51772007000200001", logs.output[0])
+
+    def test_no_registered_section(self):
+        with self.assertLogs(level="WARNING"):
+            self.assertEqual("<title-group/>", self._get_title_group({}, sections=[]))
 
 
 class TestCreateDateElement(TestCase):

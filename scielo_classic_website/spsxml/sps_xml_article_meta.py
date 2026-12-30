@@ -4,8 +4,10 @@ import traceback
 import plumber
 from lxml import etree as ET
 
+from scielo_classic_website.exceptions import GetSectionTitleException
 from scielo_classic_website.htmlbody.html_body import HTMLContent
 from scielo_classic_website.spsxml.sps_xml_attributes import (
+    get_article_type,
     get_contrib_type,
     get_attribute_value,
 )
@@ -175,15 +177,34 @@ class XMLArticleMetaArticleCategoriesPipe(plumber.Pipe):
         return data
 
 
+def get_article_title_text(document):
+    """
+    Título original do documento (v012) ou, no editorial sem título, o nome da
+    seção do sumário no idioma do documento (ex.: "Editorial").
+
+    Somente em editoriais a seção serve de título: nos demais documentos,
+    "Artigos Originais", por exemplo, seria um título falso.
+    """
+    if document.original_title:
+        return document.original_title
+    if document.issue and get_article_type(document.document_type) == "editorial":
+        try:
+            return document.get_section_title(document.original_language)
+        except GetSectionTitleException as e:
+            logging.warning(f"{document.scielo_pid_v2}: editorial sem título: {e}")
+            return None
+    logging.warning(f"{document.scielo_pid_v2}: documento sem título")
+    return None
+
+
 class XMLArticleMetaTitleGroupPipe(plumber.Pipe):
     def transform(self, data):
         raw, xml = data
 
-        article_title = create_node_with_fixed_html_text(
-            "article-title", raw.original_title)
-
         titlegroup = ET.Element("title-group")
-        titlegroup.append(article_title)
+        text = get_article_title_text(raw)
+        if text:
+            titlegroup.append(create_node_with_fixed_html_text("article-title", text))
 
         xml.find("./front/article-meta").append(titlegroup)
 

@@ -866,6 +866,11 @@ class XMLCheckArticleLanguagePipe(plumber.Pipe):
         if abstract_lang:
             expected_langs.append(abstract_lang)
 
+        if article_lang and not expected_langs:
+            # sem título e sem resumo na base, nada contradiz o idioma registrado
+            # (v040); article-meta só teria nomes, datas e seção para detectá-lo
+            return data
+
         if expected_langs:
             if len(expected_langs) > len(set(expected_langs)):
                 if article_lang in expected_langs:
