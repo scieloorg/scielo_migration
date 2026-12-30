@@ -6,6 +6,7 @@ from lxml import etree
 
 from scielo_classic_website.htmlbody import html_fixer
 from scielo_classic_website.htmlbody.name2number import fix_pre_loading
+from scielo_classic_website.utils.cp1252 import fix_cp1252_chars
 
 
 class UnableToGetHTMLTreeError(Exception): ...
@@ -20,6 +21,7 @@ class HTMLContent:
     """
 
     def __init__(self, content):
+        content = fix_cp1252_chars(content)
         self.original = content
         self.best_choice = None
         self.score = 0

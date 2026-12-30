@@ -36,6 +36,7 @@ import datetime
 import os
 
 from scielo_classic_website.iid2json import id2json3
+from scielo_classic_website.utils.cp1252 import fix_cp1252_chars
 
 TITLE = "title"
 ISSUE = "issue"
@@ -474,7 +475,7 @@ class ClassicIdFile:
             for raw in fp:
                 line_offset = offset
                 offset += len(raw)
-                row = raw.decode(encoding).strip()
+                row = fix_cp1252_chars(raw.decode(encoding)).strip()
                 if not row:
                     continue
                 if "\r" in row:

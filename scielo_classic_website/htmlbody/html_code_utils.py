@@ -13,6 +13,8 @@ try:  # Keep compatibility with python 2.7
 except ImportError:
     from HTMLParser import HTMLParser
 
+from scielo_classic_website.utils.cp1252 import fix_cp1252_chars
+
 
 allowed_formats = ["iso 639-2", "iso 639-1", None]
 
@@ -158,7 +160,8 @@ def remove_control_characters(data):
 
 def html_decode(string):
     try:
-        string = html_parser(string)
+        # antes de remove_control_characters, que apagaria os caracteres
+        string = html_parser(fix_cp1252_chars(string))
     except Exception as e:
         logging.exception(f"html_decode({string} {e}")
         return string

@@ -29,6 +29,8 @@ to JSON
 """
 import logging
 
+from scielo_classic_website.utils.cp1252 import fix_cp1252_chars
+
 
 class IssueIdError(Exception):
     ...
@@ -211,7 +213,7 @@ def _get_id_file_rows(id_file_path):
     try:
         with open(id_file_path, "r", encoding="iso-8859-1") as fp:
             for item in fp.readlines():
-                yield item.strip()
+                yield fix_cp1252_chars(item).strip()
     except FileNotFoundError:
         return []
 
