@@ -42,6 +42,23 @@ def is_last_item_in_parent(node):
     return True
 
 
+def wrap_tail(item, tag):
+    """
+    Coloca o texto solto após `item` em um novo elemento e retorna o elemento
+    que recebe os próximos: o novo ou, se não há texto solto, o próprio `item`
+
+    Sem isso, os próximos elementos entrariam em `item`, antes do texto solto:
+    <p>A</p>B<sup>1</sup> C ficaria <p>A<sup>1</sup> C</p>B
+    """
+    if not (item.tail or "").strip():
+        return item
+    new_item = ET.Element(tag)
+    new_item.text = item.tail
+    item.tail = None
+    item.addnext(new_item)
+    return new_item
+
+
 def wrap_elements(root, xpath, stop_tag, excluding_tags=None):
     excluding_tags = excluding_tags or set()
     wrap_item = None
@@ -50,10 +67,10 @@ def wrap_elements(root, xpath, stop_tag, excluding_tags=None):
             continue
 
         if item.tag == stop_tag:
-            wrap_item = item
             if item.text is None and not item.getchildren() and item.tail:
                 item.text = item.tail
                 item.tail = None
+            wrap_item = wrap_tail(item, stop_tag)
             continue
 
         if item.tag in ("title", "bold"):
@@ -65,7 +82,7 @@ def wrap_elements(root, xpath, stop_tag, excluding_tags=None):
 
         if item.xpath(f".//{stop_tag}"):
             item.tag = stop_tag
-            wrap_item = item                
+            wrap_item = wrap_tail(item, stop_tag)
             continue
 
         if wrap_item is None:
